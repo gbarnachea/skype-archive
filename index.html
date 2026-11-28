@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skype Archive</title>
+<meta name="description" content="Private, offline viewer for an old Skype Classic message history.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skype Archive">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Welcome / import -->
+  <section id="view-welcome" class="view" hidden>
+    <div class="welcome">
+      <img src="icon-192.png" alt="" class="welcome-icon">
+      <h1>Skype Archive</h1>
+      <p class="muted">Your old Skype conversations, stored privately on this device and available offline.</p>
+      <div id="install-hint" class="card hint" hidden>
+        <strong>First, add this app to your Home Screen.</strong>
+        <p>In Safari tap <span class="kbd">Share</span> → <span class="kbd">Add to Home Screen</span>, then open <em>Skype Archive</em> from your Home Screen and import there. (Home Screen apps keep their own storage, separate from Safari.)</p>
+      </div>
+      <label class="btn primary big">
+        Import archive file…
+        <input id="file-input" type="file" hidden>
+      </label>
+      <p class="small muted">Choose the <code>.skypearchive</code> file you saved to the Files app. It never leaves this phone.</p>
+      <div id="import-progress" class="progress" hidden><div class="bar"></div><span class="label">Importing…</span></div>
+      <p id="import-error" class="error" hidden></p>
+    </div>
+  </section>
+
+  <!-- Conversation list -->
+  <section id="view-list" class="view" hidden>
+    <header class="bar-top">
+      <div class="title-row">
+        <h1 class="big-title">Chats</h1>
+        <button id="btn-settings" class="icon-btn" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+      </div>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="16" height="16" class="glass"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>
+        <input id="list-search" type="search" placeholder="Search name or Skype username" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      </div>
+    </header>
+    <div id="list-scroller" class="scroller">
+      <div id="global-search-row" class="global-row" hidden></div>
+      <ul id="conv-list" class="conv-list"></ul>
+      <div id="global-results" hidden></div>
+      <p id="list-empty" class="empty muted" hidden>No conversations match.</p>
+      <p id="list-footer" class="small muted center pad"></p>
+    </div>
+  </section>
+
+  <!-- Conversation -->
+  <section id="view-chat" class="view" hidden>
+    <header class="bar-top chat-bar">
+      <button id="btn-back" class="back-btn" aria-label="Back to chats">
+        <svg viewBox="0 0 12 20" width="12" height="20"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Chats</span>
+      </button>
+      <div class="chat-title">
+        <div id="chat-name" class="name"></div>
+        <div id="chat-sub" class="sub"></div>
+      </div>
+      <div class="chat-actions">
+        <label class="icon-btn date-btn" aria-label="Jump to date">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 2h2v2h6V2h2v2h3a1 1 0 011 1v15a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1h3V2zm12 8H5v9h14v-9zM5 6v2h14V6H5z"/></svg>
+          <input id="date-input" type="date" aria-label="Jump to date">
+        </label>
+        <button id="btn-chat-search" class="icon-btn" aria-label="Search this conversation">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="chat-search-bar" class="chat-search" hidden>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="16" height="16" class="glass"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>
+        <input id="chat-search" type="search" placeholder="Search this conversation" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      </div>
+      <button id="btn-search-cancel" class="link-btn">Cancel</button>
+    </div>
+    <div id="hit-nav" class="hit-nav" hidden>
+      <button id="btn-hit-list" class="link-btn">All results</button>
+      <span id="hit-pos"></span>
+      <button id="btn-hit-up" class="icon-btn" aria-label="Older match"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 7l7 7-1.4 1.4L12 9.8l-5.6 5.6L5 14z"/></svg></button>
+      <button id="btn-hit-down" class="icon-btn" aria-label="Newer match"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 17l-7-7 1.4-1.4 5.6 5.6 5.6-5.6L19 10z"/></svg></button>
+    </div>
+    <div class="chat-body">
+      <div id="chat-scroller" class="scroller chat-scroller">
+        <div id="chat-top-note" class="small muted center pad"></div>
+        <div id="messages" class="messages"></div>
+        <div id="chat-bottom-pad"></div>
+      </div>
+      <div id="search-results" class="search-results" hidden></div>
+      <button id="btn-bottom" class="fab" aria-label="Jump to latest" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 17l-7-7 1.4-1.4 5.6 5.6 5.6-5.6L19 10z"/></svg>
+      </button>
+      <div id="chat-loading" class="loading" hidden><div class="spinner"></div></div>
+    </div>
+  </section>
+
+  <!-- Settings sheet -->
+  <div id="sheet" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-label="Settings">
+      <div class="sheet-handle"></div>
+      <h2>Settings</h2>
+      <div class="group">
+        <div class="row"><span>Appearance</span>
+          <div class="seg" id="theme-seg">
+            <button data-theme="auto">Auto</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button>
+          </div>
+        </div>
+      </div>
+      <div class="group" id="stats"></div>
+      <div class="group">
+        <label class="row action">Replace archive with another file…<input id="file-input-2" type="file" hidden></label>
+        <button class="row action danger" id="btn-delete">Delete archive from this device</button>
+      </div>
+      <p class="small muted center">Everything is stored only on this device. Nothing is uploaded.</p>
+      <button class="btn big" id="btn-sheet-close">Done</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
