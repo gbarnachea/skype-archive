@@ -186,3 +186,4 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 .seg button.on { background: var(--bg); box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
 
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 70px); transform: translateX(-50%); background: rgba(40,40,44,.92); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 20; max-width: 90%; text-align: center; }
+.item { display: flow-root; }  /* keeps margins inside each item so heights measure exactly */

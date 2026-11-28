@@ -1,11 +1,11 @@
 /* Offline support: cache the app shell. Message data lives in IndexedDB, never in this cache. */
-const VERSION = 'skype-archive-v2';
+const VERSION = 'skype-archive-v3';
 const FILES = ['index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon.png'];
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const BASE = new URL(self.registration.scope).pathname;   // e.g. "/skype-archive/"
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -22,7 +22,8 @@ self.addEventListener('fetch', (e) => {
   if (!FILES.includes(file)) return;   // not part of the app shell: let the network handle it
   e.respondWith(caches.open(VERSION).then(async (cache) => {
     const hit = await cache.match(file);
-    const net = fetch(req).then((res) => {
+    // (a navigation request can't be re-issued with options, so fetch the file by name instead)
+    const net = fetch(req.mode === 'navigate' ? file : req, { cache: 'no-cache' }).then((res) => {
       if (res.ok) cache.put(file, res.clone());
       return res;
     });

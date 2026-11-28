@@ -363,6 +363,24 @@ function updateTopNote() {
   $('#chat-top-note').textContent = ch.start === 0 ? `Beginning of conversation · ${fmtDay.format(ch.c.first * 1000)}` : 'Loading earlier messages…';
 }
 
+/* Scroll position is never adjusted while the user is scrolling: iOS momentum scrolling
+   ignores programmatic scrollTop changes mid-fling and the view lands somewhere random.
+   Instead, an invisible spacer above the messages stands in for the messages that are not
+   rendered. Adding or removing messages above the viewport changes the spacer by exactly the
+   same height, so everything on screen stays put. The spacer is only resized "for real"
+   (which needs a scrollTop change) once scrolling has fully stopped. */
+const SPACER_MAX = 2000000;  // px of headroom above the rendered messages (an empty div costs nothing)
+const SPACER_LOW = 400000;   // refill when headroom drops below this (only while idle)
+let spacerH = 0;
+let touching = false, idleTimer = 0;
+
+function setSpacer(h) { spacerH = Math.max(0, h); $('#chat-spacer').style.height = spacerH + 'px'; }
+function wantedSpacer(ch) {
+  const box = $('#messages'), rendered = Math.max(1, ch.end - ch.start);
+  const avg = Math.max(30, box.offsetHeight / rendered);
+  return ch.start === 0 ? 0 : Math.min(SPACER_MAX, ch.start * avg);
+}
+
 function renderAround(idx, mode) {
   const ch = S.chat, sc = $('#chat-scroller'), box = $('#messages');
   idx = Math.max(0, Math.min(ch.n - 1, idx));
@@ -371,6 +389,7 @@ function renderAround(idx, mode) {
   box.innerHTML = '';
   box.appendChild(buildRange(ch, ch.start, ch.end));
   updateTopNote();
+  setSpacer(wantedSpacer(ch));
   if (mode === 'bottom') sc.scrollTop = sc.scrollHeight;
   else {
     const el = box.querySelector(`.item[data-i="${idx}"]`);
@@ -393,14 +412,16 @@ function jumpTo(idx, { highlight = false, mode = 'center' } = {}) {
 }
 
 function prependMore() {
-  const ch = S.chat, sc = $('#chat-scroller'), box = $('#messages');
+  const ch = S.chat, box = $('#messages');
   const from = Math.max(0, ch.start - CHUNK); if (from === ch.start) return;
-  const oldH = sc.scrollHeight, oldTop = sc.scrollTop;
-  // The previous first item may need its group/day markup unchanged — it is derived from data, so no rebuild needed.
-  box.insertBefore(buildRange(ch, from, ch.start), box.firstChild);
+  const anchor = box.firstChild, before = anchor.getBoundingClientRect().top;
+  box.insertBefore(buildRange(ch, from, ch.start), anchor);
   ch.start = from;
   updateTopNote();
-  sc.scrollTop = oldTop + (sc.scrollHeight - oldH);
+  // The new messages pushed `anchor` down by their height; take that height out of the spacer.
+  const grown = anchor.getBoundingClientRect().top - before;
+  if (grown <= spacerH) setSpacer(spacerH - grown);
+  else { const sc = $('#chat-scroller'); const top = sc.scrollTop; setSpacer(0); sc.scrollTop = top - (grown - spacerH); } // rare: ran out of headroom
   pruneBottom();
 }
 
@@ -413,14 +434,14 @@ function appendMore() {
 }
 
 function pruneTop() {
-  const ch = S.chat, sc = $('#chat-scroller'), box = $('#messages');
+  const ch = S.chat, box = $('#messages');
   const extra = ch.end - ch.start - MAX_RENDERED; if (extra <= 0) return;
   const keep = box.children[extra]; if (!keep) return;
-  const before = keep.offsetTop, oldTop = sc.scrollTop;
+  const removed = keep.getBoundingClientRect().top - box.firstChild.getBoundingClientRect().top;
   for (let k = 0; k < extra; k++) box.firstChild.remove();
   ch.start += extra;
   updateTopNote();
-  sc.scrollTop = oldTop - (before - keep.offsetTop);
+  setSpacer(spacerH + removed);   // same total height above the viewport, so nothing moves
 }
 
 function pruneBottom() {
@@ -430,14 +451,30 @@ function pruneBottom() {
   ch.end -= extra;
 }
 
+// Runs once scrolling has completely stopped and no finger is down: safe to move scrollTop.
+function onScrollIdle() {
+  const ch = S.chat; if (!ch || touching) return;
+  const sc = $('#chat-scroller');
+  let delta = 0;
+  if (ch.start === 0 && spacerH > 0) delta = -spacerH;
+  else if (ch.start > 0 && spacerH < SPACER_LOW) delta = wantedSpacer(ch) - spacerH;
+  else if (spacerH > SPACER_MAX * 2) delta = SPACER_MAX - spacerH;
+  if (!delta) return;
+  const top = sc.scrollTop;
+  setSpacer(spacerH + delta);
+  sc.scrollTop = top + delta;
+}
+
 // Browsers already deliver scroll events at most once per frame, so do the work directly.
 function onChatScroll() {
   const ch = S.chat; if (!ch) return;
   const sc = $('#chat-scroller');
-  if (sc.scrollTop < EDGE && ch.start > 0) prependMore();
+  const fromTop = sc.scrollTop - spacerH;   // distance into the rendered messages
+  if (fromTop < EDGE && ch.start > 0) prependMore();
   else if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < EDGE && ch.end < ch.n) appendMore();
   const nearBottom = ch.end === ch.n && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400;
   $('#btn-bottom').hidden = nearBottom;
+  clearTimeout(idleTimer); idleTimer = setTimeout(onScrollIdle, 250);
 }
 
 /* ---------------- search inside a conversation ---------------- */
@@ -567,6 +604,9 @@ function wire() {
   });
   $('#btn-back').addEventListener('click', goBack);
   $('#chat-scroller').addEventListener('scroll', onChatScroll, { passive: true });
+  $('#chat-scroller').addEventListener('touchstart', () => { touching = true; }, { passive: true });
+  $('#chat-scroller').addEventListener('touchend', () => { touching = false; clearTimeout(idleTimer); idleTimer = setTimeout(onScrollIdle, 250); }, { passive: true });
+  $('#chat-scroller').addEventListener('touchcancel', () => { touching = false; }, { passive: true });
   $('#btn-bottom').addEventListener('click', () => { const ch = S.chat; if (!ch) return; ch.target = -1; renderAround(ch.n - 1, 'bottom'); });
   $('#btn-chat-search').addEventListener('click', () => { if ($('#chat-search-bar').hidden) openSearch(true); else closeSearch(); });
   $('#btn-search-cancel').addEventListener('click', () => closeSearch());
